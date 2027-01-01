@@ -9,10 +9,29 @@ AVALAI_KEY = os.environ.get("AVALAI_API_KEY", "")
 AVALAI_URL = "https://api.avalai.ir/v1/chat/completions"
 AVALAI_MODEL = os.environ.get("AVALAI_MODEL", "gpt-4o-mini")
 ADMIN_ID = os.environ.get("ADMIN_ID", "")
-DATA_DIR = os.environ.get("DATA_DIR", "data")
-DB_PATH = os.path.join(DATA_DIR, "building.db")
+def _pick_data_dir():
+    import tempfile
+    candidates = []
+    env = (os.environ.get("DATA_DIR") or "").strip()
+    if env:
+        candidates.append(env)
+    candidates += ["/data/data", "/data", "data", os.path.join(tempfile.gettempdir(), "building")]
+    for d in candidates:
+        try:
+            os.makedirs(d, exist_ok=True)
+            probe = os.path.join(d, ".write_test")
+            with open(probe, "w") as f:
+                f.write("ok")
+            os.remove(probe)
+            print("Using data dir:", d, flush=True)
+            return d
+        except Exception as e:
+            print("Data dir not writable:", d, e, flush=True)
+    return tempfile.gettempdir()
 
-os.makedirs(DATA_DIR, exist_ok=True)
+
+DATA_DIR = _pick_data_dir()
+DB_PATH = os.path.join(DATA_DIR, "building.db")
 
 
 def db():

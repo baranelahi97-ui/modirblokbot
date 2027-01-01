@@ -73,7 +73,6 @@ def is_admin(update):
     saved = get_set("admin_id", "")
     if saved:
         return uid == saved
-    # first admin claim
     set_set("admin_id", uid)
     return True
 
@@ -97,8 +96,6 @@ def current_month():
     return datetime.date.today().strftime("%Y-%m")
 
 
-# ---------------- AI ----------------
-
 async def ask_ai(system, user_text):
     if not AVALAI_KEY:
         return "کلید هوش مصنوعی تنظیم نشده است."
@@ -118,8 +115,6 @@ async def ask_ai(system, user_text):
     except Exception as e:
         return f"خطا در ارتباط با هوش مصنوعی: {e}"
 
-
-# ---------------- Commands ----------------
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (
@@ -267,7 +262,6 @@ def unit_by_no(no):
 
 
 def calc_month(month):
-    """Returns list of dicts per unit: fixed share, variable share, prev debt, total."""
     us = units()
     exps = month_expenses(month)
     fixed = sum(e["amount"] for e in exps if e["kind"] == "fixed")
@@ -277,10 +271,8 @@ def calc_month(month):
     result = []
     for u in us:
         area = u["area"] or 0
-        # fixed: split equally per unit; variable: by area
         fixed_share = fixed / n if n else 0
         var_share = (variable * area / total_area) if total_area else 0
-        # previous unpaid debts
         conn = db()
         debt_row = conn.execute(
             "SELECT COALESCE(SUM(amount),0) AS s FROM charges WHERE unit_id=? AND month<? AND paid=0",
@@ -355,7 +347,6 @@ def build_pdf(month, results, fixed, variable):
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     width, height = A4
-    # Try to find a Persian font; fallback to Helvetica (may not render Persian)
     font_name = "Helvetica"
     for path in [os.path.join(os.path.dirname(os.path.abspath(__file__)), "Vazirmatn-Regular.ttf"),
                  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]:
@@ -396,7 +387,6 @@ async def answer_question(update: Update, text):
     user = conn.execute("SELECT * FROM users WHERE chat_id=?", (chat_id,)).fetchone()
     conn.close()
 
-    # Save memory of conversation
     conn = db()
     conn.execute("INSERT INTO memory(chat_id,content,created_at) VALUES(?,?,?)", (chat_id, text, now()))
     conn.commit()
@@ -420,7 +410,6 @@ async def answer_question(update: Update, text):
             await update.message.reply_text(info)
             return
 
-    # If not linked, try AI answer with context
     context_text = f"Building: {get_set('building_name','')}\nMonth: {month}\nFixed total: {fixed}\nVariable total: {variable}\n"
     context_text += "Expenses:\n" + "\n".join(f"- {e['kind']} | {e['title']} | {e['amount']}" for e in exps)
     context_text += f"\nCard: {get_set('card_number','')}\nSheba: {get_set('sheba','')}"
@@ -428,14 +417,11 @@ async def answer_question(update: Update, text):
     await update.message.reply_text(ans)
 
 
-# ---------------- Message router ----------------
-
 async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (update.message.text or "").strip()
     if not text:
         return
 
-    # addunit flow
     if "addunit" in context.user_data:
         d = context.user_data["addunit"]
         fields = ["unit_no", "floor", "area", "parking", "owner_name", "owner_phone",
@@ -445,7 +431,6 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                   "تاریخ پایان قرارداد/تخلیه", "کد پستی", "توضیحات"]
         idx = len(d)
         if idx == 0:
-            # check duplicate
             if unit_by_no(text):
                 await update.message.reply_text("این شماره واحد قبلاً ثبت شده. شماره دیگری بفرستید:")
                 return
@@ -467,7 +452,6 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(f"واحد {d['unit_no']} ثبت شد ✅")
         return
 
-    # expense flow
     if "expense" in context.user_data:
         parsed = parse_expense_line(text)
         if not parsed:
@@ -480,7 +464,6 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(f"هزینه ثبت شد ✅\n{title} — {money(amount)} تومان ({'ثابت' if kind=='fixed' else 'متغیر'})")
         return
 
-    # link flow
     if "link" in context.user_data:
         u = unit_by_no(text)
         if not u:
@@ -497,7 +480,6 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(f"شما به واحد {u['unit_no']} متصل شدید ✅")
         return
 
-    # natural question
     await answer_question(update, text)
 
 
@@ -533,10 +515,10 @@ async def cmd_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 def start_health_server():
-    # Liara expects the app to listen on a specific port, otherwise it restarts the app.
-    # To be safe we listen on all likely ports at once: PORT (if set), 3000 and 8080.
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    port = int(os.environ.get("PORT", "8080"))
 
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -548,21 +530,8 @@ def start_health_server():
         def log_message(self, *a):
             pass
 
-    ports = []
-    env_port = (os.environ.get("PORT") or "").strip()
-    if env_port.isdigit():
-        ports.append(int(env_port))
-    for p in (3000, 8080):
-        if p not in ports:
-            ports.append(p)
-
-    for port in ports:
-        try:
-            srv = HTTPServer(("0.0.0.0", port), H)
-            threading.Thread(target=srv.serve_forever, daemon=True).start()
-            print("health server listening on", port, flush=True)
-        except OSError as e:
-            print("health server could not bind", port, e, flush=True)
+    srv = HTTPServer(("0.0.0.0", port), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 
 def main():
@@ -577,26 +546,4 @@ def main():
         .base_url("https://tapi.bale.ai/bot")
         .build()
     )
-    app.add_handler(CommandHandler("start", cmd_start))
-    app.add_handler(CommandHandler("panel", cmd_panel))
-    app.add_handler(CommandHandler("set", cmd_set))
-    app.add_handler(CommandHandler("ask", cmd_ask))
-    app.add_handler(CommandHandler("units", cmd_units))
-    app.add_handler(CommandHandler("addunit", cmd_addunit))
-    app.add_handler(CommandHandler("expense", cmd_expense))
-    app.add_handler(CommandHandler("calculate", cmd_calculate))
-    app.add_handler(CommandHandler("pdf", cmd_pdf))
-    app.add_handler(CommandHandler("link", cmd_link))
-    app.add_handler(CallbackQueryHandler(on_callback))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_message))
-    print("bot handlers registered, starting polling...", flush=True)
-    try:
-        app.run_polling(drop_pending_updates=True)
-    except Exception:
-        import traceback
-        traceback.print_exc()
-        raise
-
-
-if __name__ == "__main__":
-    main()
+ 

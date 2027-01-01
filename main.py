@@ -537,7 +537,7 @@ def start_health_server():
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
 
-    port = int(os.environ.get("PORT", "8080"))
+    port = int(os.environ.get("PORT", "3000"))
 
     class H(BaseHTTPRequestHandler):
         def do_GET(self):

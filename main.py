@@ -218,10 +218,6 @@ async def cmd_expense(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
-async def cmd_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("شماره واحد خود را بفرستید تا به آن متصل شوید:")
-
-
 def parse_expense_line(text):
     parts = [p.strip() for p in re.split(r"[|،,]", text)]
     if len(parts) < 3:
@@ -536,28 +532,14 @@ async def cmd_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("شماره واحد خود را بفرستید تا به آن متصل شوید:")
 
 
-def main():
-    init_db()
-    app = (
-        Application.builder()
-        .token(TOKEN)
-        .base_url("https://tapi.bale.ai/bot")
-        .build()
-    )
-    app.add_handler(CommandHandler("start", cmd_start))
-    app.add_handler(CommandHandler("panel", cmd_panel))
-    app.add_handler(CommandHandler("set", cmd_set))
-    app.add_handler(CommandHandler("ask", cmd_ask))
-    app.add_handler(CommandHandler("units", cmd_units))
-    app.add_handler(CommandHandler("addunit", cmd_addunit))
-    app.add_handler(CommandHandler("expense", cmd_expense))
-    app.add_handler(CommandHandler("calculate", cmd_calculate))
-    app.add_handler(CommandHandler("pdf", cmd_pdf))
-    app.add_handler(CommandHandler("link", cmd_link))
-    app.add_handler(CallbackQueryHandler(on_callback))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_message))
-    app.run_polling()
+def start_health_server():
+    # Liara expects the app to listen on PORT, otherwise it restarts it.
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
 
+    port = int(os.environ.get("PORT", "8080"))
 
-if __name__ == "__main__":
-    main()
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.

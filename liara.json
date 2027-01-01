@@ -1,4 +1,12 @@
 {
+  "app": "modirblokbot",
   "platform": "python",
-  "app": "modirblokbot"
+  "port": 8080,
+  "healthCheck": {
+    "command": "CMD curl --fail http://localhost:8080",
+    "interval": 30,
+    "timeout": 15,
+    "retries": 3,
+    "startPeriod": 20
+  }
 }

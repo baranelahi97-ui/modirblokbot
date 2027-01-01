@@ -542,4 +542,43 @@ def start_health_server():
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
             self.send_response(200)
-            self.
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("0.0.0.0", port), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+
+def main():
+    import logging
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.info("Starting bot... token_len=%s admin=%s data=%s", len(TOKEN), ADMIN_ID, DATA_DIR)
+    init_db()
+    start_health_server()
+    app = (
+        Application.builder()
+        .token(TOKEN)
+        .base_url("https://tapi.bale.ai/bot")
+        .build()
+    )
+    app.add_handler(CommandHandler("start", cmd_start))
+    app.add_handler(CommandHandler("panel", cmd_panel))
+    app.add_handler(CommandHandler("set", cmd_set))
+    app.add_handler(CommandHandler("ask", cmd_ask))
+    app.add_handler(CommandHandler("units", cmd_units))
+    app.add_handler(CommandHandler("addunit", cmd_addunit))
+    app.add_handler(CommandHandler("expense", cmd_expense))
+    app.add_handler(CommandHandler("calculate", cmd_calculate))
+    app.add_handler(CommandHandler("pdf", cmd_pdf))
+    app.add_handler(CommandHandler("link", cmd_link))
+    app.add_handler(CallbackQueryHandler(on_callback))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_message))
+    app.run_polling(drop_pending_updates=True)
+
+
+if __name__ == "__main__":
+    main()

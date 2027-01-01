@@ -533,11 +533,10 @@ async def cmd_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 def start_health_server():
-    # Liara expects the app to listen on PORT, otherwise it restarts it.
+    # Liara expects the app to listen on a specific port, otherwise it restarts the app.
+    # To be safe we listen on all likely ports at once: PORT (if set), 3000 and 8080.
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
-
-    port = int(os.environ.get("PORT", "3000"))
 
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -549,8 +548,21 @@ def start_health_server():
         def log_message(self, *a):
             pass
 
-    srv = HTTPServer(("0.0.0.0", port), H)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    ports = []
+    env_port = (os.environ.get("PORT") or "").strip()
+    if env_port.isdigit():
+        ports.append(int(env_port))
+    for p in (3000, 8080):
+        if p not in ports:
+            ports.append(p)
+
+    for port in ports:
+        try:
+            srv = HTTPServer(("0.0.0.0", port), H)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            print("health server listening on", port, flush=True)
+        except OSError as e:
+            print("health server could not bind", port, e, flush=True)
 
 
 def main():
@@ -577,7 +589,13 @@ def main():
     app.add_handler(CommandHandler("link", cmd_link))
     app.add_handler(CallbackQueryHandler(on_callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_message))
-    app.run_polling(drop_pending_updates=True)
+    print("bot handlers registered, starting polling...", flush=True)
+    try:
+        app.run_polling(drop_pending_updates=True)
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        raise
 
 
 if __name__ == "__main__":

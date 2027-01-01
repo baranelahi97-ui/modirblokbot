@@ -1,14 +1,12 @@
 {
-  "platform": "python",
   "app": "modirblokbot",
-  "port": 80,
-  "build": {
-    "location": "iran"
-  },
-  "disks": [
-    {
-      "name": "data",
-      "mountTo": "data"
-    }
-  ]
+  "platform": "python",
+  "port": 3000,
+  "healthCheck": {
+    "command": "CMD curl --fail http://localhost:3000",
+    "interval": 30,
+    "timeout": 15,
+    "retries": 3,
+    "startPeriod": 20
+  }
 }

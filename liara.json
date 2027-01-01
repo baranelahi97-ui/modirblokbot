@@ -1,10 +1,14 @@
 {
   "platform": "python",
-  "healthCheck": {
-    "path": "/",
-    "port": 8080
+  "app": "modirblokbot",
+  "port": 80,
+  "build": {
+    "location": "iran"
   },
   "disks": [
-    { "name": "data", "mountTo": "/data", "size": 1 }
+    {
+      "name": "data",
+      "mountTo": "data"
+    }
   ]
 }
